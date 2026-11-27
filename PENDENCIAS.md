@@ -48,3 +48,8 @@ O `corpo_seguro` remove sem avisar tags, classes e atributos fora da lista. O `m
 **Sugestão:** https://www.notion.so/415d653a12cb8184b266dab5b87fd1ee · **Registrado em:** 10/11/2026 · **Origem:** Manual
 
 Uma caixa no fim de cada artigo com foto ou ícone, duas linhas de apresentação do autor (vindo de negócios e finanças) e o LinkedIn. Autor identificado dá credibilidade ao leitor e ao Google. Ideia tirada da estrutura de um artigo do Tecnoblog (10/11/2026), junto com o compartilhar, o "Leia também" e a trilha, que foram feitos.
+
+## Travar o duplo envio do formulário de avaliação
+**Sugestão:** https://www.notion.so/425d653a12cb81d6b8c7f78ca5ac70b4 · **Registrado em:** 27/11/2026 · **Origem:** Manual
+
+A trava "já avaliou" (`avaliacoes/utils.py`) só marca a sessão depois que o primeiro envio termina; um segundo clique em Enviar antes da resposta passa pela trava. Foi o que gerou os IDs 18 e 22 (1 s e 7 s depois dos originais 17 e 21), removidos pelo `scripts/analisar_avaliacoes.py` na análise do TCC. Para depois da entrega: desativar o botão no clique (JavaScript) e, no servidor, recusar um envio idêntico da mesma sessão em poucos segundos.
