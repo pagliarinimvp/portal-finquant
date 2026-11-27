@@ -27,3 +27,5 @@ staticfiles/
 
 # Rascunhos de desenho e controle de execução das skills superpowers
 .superpowers/
+# exportacao das avaliacoes para o TCC (comentarios podem ter dado pessoal)
+exportacao_avaliacoes/
