@@ -18,6 +18,12 @@ class Command(BaseCommand):
     help = "Calcula e guarda no cache as configurações padrão da análise de ações."
 
     def handle(self, *args, **options):
+        # Antes de guardar as novas, tira as de pregões antigos (06/12/2026): acumuladas, faziam o cache passar do
+        # limite e o Django apagar análises da semana atual ao acaso (execucao.limpar_antigos).
+        try:
+            self.stdout.write(f"Resultados de pregões antigos apagados do cache: {execucao.limpar_antigos()}.")
+        except Exception as e:      # noqa: BLE001
+            self.stderr.write(self.style.WARNING(f"Não foi possível limpar o cache antigo: {e}"))
         for cfg in configuracoes():
             nome = "seleção automática" if cfg["selecao"] == "automatica" else ", ".join(cfg["tickers"])
             k = execucao.chave(cfg)

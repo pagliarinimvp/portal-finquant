@@ -13,6 +13,7 @@ tenta de novo quando a fila esvaziar. Os preços novos chegam no deploy de sába
 """
 import json
 import logging
+import re
 import threading
 import time
 import zlib
@@ -65,6 +66,24 @@ REVISAO_TEXTOS = 3  # 2: custo e capital fixos (09/11/2026) · 3: procedência d
 
 def chave(cfg: dict) -> str:
     return f"{servico.VERSAO}.{REVISAO_TEXTOS}-{servico.chave_cache(cfg)}-{ultimo_pregao()}"
+
+
+def limpar_antigos() -> int:
+    """Apaga do cache os resultados de pregões antigos e devolve quantos saíram (o `precalcular_estudo` chama no deploy).
+
+    A chave termina na data do último pregão, então um resultado de outra data nunca mais é lido. Guardados por
+    `VALIDADE_RESULTADO`, eles se acumulavam semana a semana até passar do MAX_ENTRIES; aí o Django apaga um terço do
+    cache pela ordem alfabética da chave (um hash), levando junto análises da semana atual (06/12/2026: a PETR4
+    padrão não estava pronta). Só vale para o cache no banco; sem data de pregão válida, não apaga nada."""
+    cache = _cache()
+    tabela = getattr(cache, "_table", None)
+    atual = ultimo_pregao()
+    if not tabela or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", atual):
+        return 0
+    with connection.cursor() as cur:
+        cur.execute(f"DELETE FROM {connection.ops.quote_name(tabela)} WHERE cache_key LIKE %s AND cache_key NOT LIKE %s",
+                    ["%:res:%", f"%-{atual}"])
+        return cur.rowcount
 
 
 def config_completa(cfg: dict) -> dict:

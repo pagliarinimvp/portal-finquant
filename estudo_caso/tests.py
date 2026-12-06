@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from . import execucao, telas
 from .forms import PADROES, AnaliseForm
@@ -318,3 +318,47 @@ class PrecalculoTests(SimpleTestCase):
             self.assertEqual(vigia.presas(agora=100.0 + vigia.LIMITE - 1), [])
         finally:
             vigia._EM_CURSO.pop(-1, None)
+
+
+CACHE_BANCO = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+               "analises": {"BACKEND": "django.core.cache.backends.db.DatabaseCache",
+                            "LOCATION": "estudo_caso_cache_teste", "OPTIONS": {"MAX_ENTRIES": 500}}}
+
+
+@override_settings(CACHES=CACHE_BANCO)
+class LimpezaCacheTests(TestCase):
+    """Análises de pregões antigos saem do cache no deploy (06/12/2026).
+
+    A chave leva a data do último pregão, então as da semana anterior nunca mais são lidas; guardadas por 30 dias,
+    passavam do MAX_ENTRIES (500) e o Django apagava um terço do cache por ordem alfabética da chave (um hash), levando
+    junto análises da semana atual: em 06/12/2026 a PETR4 padrão não estava pronta."""
+
+    def setUp(self):
+        from django.core.cache import caches
+        from django.core.management import call_command
+        call_command("createcachetable", verbosity=0)
+        self.cache = caches["analises"]
+        self.cache.clear()
+
+    def test_apaga_so_os_resultados_de_pregoes_antigos(self):
+        self.cache.set("res:4.7.3-aaa-2026-11-28", b"velha", 3600)
+        self.cache.set("res:4.7.3-bbb-2026-11-21", b"velha", 3600)
+        self.cache.set("res:4.7.3-ccc-2026-12-04", b"atual", 3600)
+        self.cache.set("estado:4.7.3-ddd-2026-11-28", {"etapa": "x"}, 3600)
+        with mock.patch.object(execucao, "ultimo_pregao", return_value="2026-12-04"):
+            apagadas = execucao.limpar_antigos()
+        self.assertEqual(apagadas, 2)
+        self.assertIsNone(self.cache.get("res:4.7.3-aaa-2026-11-28"))
+        self.assertIsNone(self.cache.get("res:4.7.3-bbb-2026-11-21"))
+        self.assertEqual(self.cache.get("res:4.7.3-ccc-2026-12-04"), b"atual")
+        self.assertIsNotNone(self.cache.get("estado:4.7.3-ddd-2026-11-28"))   # só resultados saem
+
+    def test_sem_data_valida_nao_apaga_nada(self):
+        self.cache.set("res:4.7.3-aaa-2026-11-28", b"velha", 3600)
+        with mock.patch.object(execucao, "ultimo_pregao", return_value="sem-dados"):
+            self.assertEqual(execucao.limpar_antigos(), 0)
+        self.assertIsNotNone(self.cache.get("res:4.7.3-aaa-2026-11-28"))
+
+    def test_cache_fora_do_banco_nao_quebra(self):
+        with override_settings(CACHES=CACHE_TESTE):
+            self.assertEqual(execucao.limpar_antigos(), 0)
