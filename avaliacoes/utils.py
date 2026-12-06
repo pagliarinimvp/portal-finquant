@@ -1,3 +1,7 @@
+import hashlib
+
+from django.core.cache import cache
+
 from .models import Avaliacao
 
 # Marca na sessão quem já enviou uma avaliação, para barrar a segunda resposta
@@ -31,6 +35,22 @@ def avaliou_artigo(request, artigo):
         from .models import AvaliacaoArtigo
         return AvaliacaoArtigo.objects.filter(artigo=artigo, usuario=request.user).exists()
     return False
+
+
+def envio_repetido(request, segundos=10):
+    """Diz se o mesmo envio (mesmo navegador, mesma página e mesmo conteúdo) já chegou há pouco.
+
+    Trava do duplo clique (06/12/2026): a marca na sessão só vale depois que a primeira resposta
+    termina, e um segundo clique antes disso passava (IDs 18 e 22 da análise do TCC). O
+    `cache.add` só grava se a chave não existe, então o segundo envio idêntico em até `segundos`
+    é recusado. Cache local do processo: basta porque o gunicorn roda com 1 worker (render.yaml).
+    """
+    encaminhado = request.META.get('HTTP_X_FORWARDED_FOR', '')
+    ip = encaminhado.split(',')[0].strip() or request.META.get('REMOTE_ADDR', '')
+    campos = sorted((k, tuple(v)) for k, v in request.POST.lists() if k != 'csrfmiddlewaretoken')
+    marca = repr((ip, request.META.get('HTTP_USER_AGENT', ''), request.path, campos))
+    chave = 'envio-avaliacao:' + hashlib.sha256(marca.encode('utf-8')).hexdigest()
+    return not cache.add(chave, True, segundos)
 
 
 def marcar_artigo_avaliado(request, artigo):

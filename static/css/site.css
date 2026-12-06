@@ -669,6 +669,13 @@ footer {
     border-top: 1px solid var(--fq-rule);
 }
 
+/* Sobre o autor, no fim do artigo (06/12/2026). */
+.fq-sobre-autor-icone {
+    font-size: 2.5rem;
+    line-height: 1;
+    color: var(--fq-teal);
+}
+
 /* Ícones das redes no compartilhar (Bootstrap Icons, carregado só na página do artigo). */
 .fq-compartilhar .bi {
     margin-right: 0.35rem;

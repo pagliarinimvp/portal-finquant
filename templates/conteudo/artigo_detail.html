@@ -10,6 +10,7 @@
 <meta property="article:section" content="{{ artigo.get_categoria_display }}">
 <meta property="article:author" content="Marcos Vinicius Pagliarini">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+{% if jsonld_artigo %}<script type="application/ld+json">{{ jsonld_artigo }}</script>{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -47,6 +48,8 @@
     {% endif %}{% endwith %}
     <div class="fq-artigo-corpo">{{ artigo.corpo|corpo_seguro }}</div>
 </article>
+
+{% include "conteudo/_sobre_autor.html" %}
 
 {% if artigo.status == artigo.Status.PUBLICADO %}
 {% include "avaliacoes/_avaliacao_artigo.html" %}

@@ -131,6 +131,20 @@
 
             atualizarIcone();
         })();
+
+        // Envio único (06/12/2026): formulário com data-envio-unico ignora o segundo envio e apaga os
+        // botões. Não usa "disabled" no clique, que tiraria do envio o valor do botão clicado
+        // (o "Sim"/"Não" do artigo). O servidor também recusa o envio repetido (envio_repetido).
+        document.querySelectorAll('form[data-envio-unico]').forEach(function (form) {
+            form.addEventListener('submit', function (evento) {
+                if (form.dataset.enviando) { evento.preventDefault(); return; }
+                form.dataset.enviando = '1';
+                form.querySelectorAll('button[type="submit"]').forEach(function (b) {
+                    b.classList.add('disabled');
+                    b.setAttribute('aria-disabled', 'true');
+                });
+            });
+        });
     </script>
 </body>
 </html>

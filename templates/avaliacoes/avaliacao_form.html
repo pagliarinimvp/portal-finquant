@@ -19,7 +19,7 @@
                 </div>
             </div>
             <div class="fq-regua"></div>
-            <form method="post">
+            <form method="post" data-envio-unico>
                 {% csrf_token %}
                 <div class="fq-pergunta">
                     <label class="form-label d-block">{{ form.nota.label }}</label>

@@ -9,7 +9,8 @@ from conteudo.models import Artigo
 
 from .forms import AvaliacaoArtigoForm, AvaliacaoForm
 from .models import AvaliacaoArtigo
-from .utils import CHAVE_SESSAO_AVALIOU, avaliou_artigo, ja_avaliou, marcar_artigo_avaliado
+from .utils import (CHAVE_SESSAO_AVALIOU, avaliou_artigo, envio_repetido, ja_avaliou,
+                    marcar_artigo_avaliado)
 
 
 class AvaliacaoCreateView(CreateView):
@@ -30,6 +31,10 @@ class AvaliacaoCreateView(CreateView):
         return contexto
 
     def form_valid(self, form):
+        # Segundo clique no Enviar antes da resposta: não grava de novo e vai para o obrigado.
+        if envio_repetido(self.request):
+            self.request.session[CHAVE_SESSAO_AVALIOU] = True
+            return redirect(self.success_url)
         if self.request.user.is_authenticated:
             form.instance.usuario = self.request.user
         resposta = super().form_valid(form)
@@ -54,6 +59,9 @@ class AvaliarArtigoView(View):
         form = AvaliacaoArtigoForm(request.POST)
         if not form.is_valid():
             messages.error(request, 'Escolha "Sim" ou "Não" para responder.')
+            return redirect(destino)
+        if envio_repetido(request):
+            marcar_artigo_avaliado(request, artigo)
             return redirect(destino)
         AvaliacaoArtigo.objects.create(
             artigo=artigo,

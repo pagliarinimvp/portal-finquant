@@ -6,7 +6,7 @@
     {% else %}
     <p class="fq-eyebrow mb-1">Sua opinião</p>
     <h2 class="h5 mb-3" id="avaliacao-artigo-titulo">Este artigo te ajudou?</h2>
-    <form method="post" action="{% url 'avaliacoes:artigo' artigo.slug %}">
+    <form method="post" action="{% url 'avaliacoes:artigo' artigo.slug %}" data-envio-unico>
         {% csrf_token %}
         <details class="mb-3">
             <summary>Quer contar mais? (opcional)</summary>

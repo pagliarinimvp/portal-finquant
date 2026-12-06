@@ -734,3 +734,42 @@ class EstruturaDoArtigoTests(TestCase):
         criar_artigo('so')
         resposta = self.client.get(reverse('conteudo:detalhe', args=['so']))
         self.assertNotContains(resposta, 'Leia também')
+
+
+class DadosEstruturadosESobreAutorTests(TestCase):
+    """JSON-LD Article e caixa "Sobre o autor" (06/12/2026)."""
+
+    def _jsonld(self, resposta):
+        html = resposta.content.decode()
+        inicio = html.index('<script type="application/ld+json">') + len('<script type="application/ld+json">')
+        return json.loads(html[inicio:html.index('</script>', inicio)])
+
+    def test_artigo_publicado_tem_jsonld_article(self):
+        artigo = criar_artigo('selic', titulo='Selic </script> & juros')
+        Artigo.objects.filter(pk=artigo.pk).update(publicado_em='2026-11-01T10:00:00Z',
+                                                   revisado_em='2026-11-10')
+        dados = self._jsonld(self.client.get(reverse('conteudo:detalhe', args=['selic'])))
+
+        self.assertEqual(dados['@type'], 'Article')
+        self.assertEqual(dados['headline'], 'Selic </script> & juros')
+        self.assertEqual(dados['author']['name'], 'Marcos Vinicius Pagliarini')
+        self.assertTrue(dados['datePublished'].startswith('2026-11-01'))
+        self.assertEqual(dados['dateModified'], '2026-11-10')
+
+    def test_titulo_com_script_nao_fecha_a_tag(self):
+        criar_artigo('x', titulo='a</script><b>')
+        html = self.client.get(reverse('conteudo:detalhe', args=['x'])).content.decode()
+        self.assertNotIn('a</script><b>', html)
+
+    def test_rascunho_nao_tem_jsonld(self):
+        criar_artigo('r', status=Artigo.Status.RASCUNHO)
+        staff = User.objects.create_user('equipe', password='x', is_staff=True)
+        self.client.force_login(staff)
+        resposta = self.client.get(reverse('conteudo:detalhe', args=['r']))
+        self.assertNotContains(resposta, 'application/ld+json')
+
+    def test_caixa_sobre_o_autor_com_linkedin(self):
+        criar_artigo('a')
+        resposta = self.client.get(reverse('conteudo:detalhe', args=['a']))
+        self.assertContains(resposta, 'Sobre o autor')
+        self.assertContains(resposta, 'https://www.linkedin.com/in/pagliarinimvp/')

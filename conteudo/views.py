@@ -1,9 +1,15 @@
+import json
+
+from django.utils.safestring import mark_safe
 from django.views.generic import DetailView, ListView
 
 from avaliacoes.utils import avaliou_artigo
 
 from .models import Artigo
 from .templatetags.conteudo_extras import capa_url
+
+AUTOR = 'Marcos Vinicius Pagliarini'
+AUTOR_LINKEDIN = 'https://www.linkedin.com/in/pagliarinimvp/'
 
 
 class ArtigoListView(ListView):
@@ -54,7 +60,42 @@ class ArtigoDetailView(DetailView):
         if url_capa:
             contexto['seo_imagem'] = self.request.build_absolute_uri(url_capa)
             contexto['seo_imagem_alt'] = self.object.capa_alt
+        if self.object.status == Artigo.Status.PUBLICADO:
+            contexto['jsonld_artigo'] = self._jsonld(self.object, contexto)
         return contexto
+
+    @staticmethod
+    def _jsonld(artigo, contexto):
+        """Dados estruturados schema.org Article (06/12/2026), para o Google mostrar data e imagem.
+
+        Sai já escapado para dentro de <script>: '<', '>' e '&' viram \\uXXXX, então um título com
+        '</script>' não fecha a tag.
+        """
+        dados = {
+            '@context': 'https://schema.org',
+            '@type': 'Article',
+            'headline': artigo.titulo,
+            'description': artigo.resumo,
+            'mainEntityOfPage': contexto['url_absoluta'],
+            'articleSection': artigo.get_categoria_display(),
+            'inLanguage': 'pt-BR',
+            'author': {
+                '@type': 'Person',
+                'name': AUTOR,
+                'url': AUTOR_LINKEDIN,
+            },
+            'publisher': {'@type': 'Organization', 'name': 'Portal FinQuant'},
+        }
+        if contexto.get('seo_imagem'):
+            dados['image'] = [contexto['seo_imagem']]
+        if artigo.publicado_em:
+            dados['datePublished'] = artigo.publicado_em.isoformat()
+        modificado = artigo.revisado_em or artigo.publicado_em
+        if modificado:
+            dados['dateModified'] = modificado.isoformat()
+        texto = json.dumps(dados, ensure_ascii=False)
+        texto = texto.replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+        return mark_safe(texto)
 
     @staticmethod
     def _leia_tambem(artigo, quantidade=3):

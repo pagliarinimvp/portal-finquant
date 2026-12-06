@@ -1,9 +1,20 @@
 from django.contrib.auth.models import AnonymousUser, User
-from django.test import RequestFactory, TestCase
+from django.core.cache import cache
+from django.test import RequestFactory
+from django.test import TestCase as _TestCase
 from django.urls import reverse
 
 from .context_processors import modal_avaliacao
 from .models import Avaliacao
+
+
+class TestCase(_TestCase):
+    """Limpa o cache antes de cada teste: a trava do duplo envio (`envio_repetido`) guarda os envios
+    por 10 s no cache local, e o mesmo POST de testes diferentes seria tomado como repetido."""
+
+    def _pre_setup(self):
+        super()._pre_setup()
+        cache.clear()
 
 
 class ModalAvaliacaoContextProcessorTests(TestCase):
@@ -308,3 +319,36 @@ class OrdemFormularioTests(TestCase):
         self.assertLess(nota, idade)
         self.assertLess(ajudou, idade)
         self.assertLess(ajudou, renda)
+
+
+class DuploEnvioTests(TestCase):
+    """Segundo clique antes da resposta (06/12/2026): simulado por um segundo cliente sem a marca na
+    sessão, como acontece quando os dois envios saem antes de a primeira resposta voltar."""
+
+    def test_avaliacao_do_site_enviada_duas_vezes_grava_uma(self):
+        url = reverse('avaliacoes:avaliar')
+        self.client.post(url, RESPOSTA_VALIDA)
+        segundo = self.client_class().post(url, RESPOSTA_VALIDA)
+
+        self.assertRedirects(segundo, reverse('avaliacoes:obrigado'), fetch_redirect_response=False)
+        self.assertEqual(Avaliacao.objects.count(), 1)
+
+    def test_voto_no_artigo_enviado_duas_vezes_grava_um(self):
+        artigo = _artigo()
+        url = reverse('avaliacoes:artigo', args=[artigo.slug])
+        self.client.post(url, {'ajudou': '1'})
+        self.client_class().post(url, {'ajudou': '1'})
+
+        self.assertEqual(AvaliacaoArtigo.objects.count(), 1)
+
+    def test_conteudo_diferente_nao_e_repeticao(self):
+        artigo = _artigo()
+        url = reverse('avaliacoes:artigo', args=[artigo.slug])
+        self.client.post(url, {'ajudou': '1'})
+        self.client_class().post(url, {'ajudou': '0'})
+
+        self.assertEqual(AvaliacaoArtigo.objects.count(), 2)
+
+    def test_formularios_marcados_para_envio_unico(self):
+        self.assertContains(self.client.get(reverse('avaliacoes:avaliar')), 'data-envio-unico')
+        self.assertContains(self.client.get(_artigo().get_absolute_url()), 'data-envio-unico')
