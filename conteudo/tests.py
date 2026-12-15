@@ -14,12 +14,12 @@ from django.contrib import admin
 from django.contrib.auth.models import User
 from django.core.management import CommandError, call_command
 from django.db.migrations.loader import MigrationLoader
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.client import RequestFactory
 from django.urls import reverse
 
 from .models import Artigo
-from .templatetags.conteudo_extras import capa_url, corpo_seguro, tempo_leitura
+from .templatetags.conteudo_extras import capa_url, corpo_seguro, cortes_do_sanitizador, tempo_leitura
 
 
 def criar_artigo(slug, status=Artigo.Status.PUBLICADO, **campos):
@@ -427,6 +427,38 @@ class PaginaDoArtigoTests(TestCase):
         self.assertContains(self.client.get('/'), 'alt="Capa A"', count=1)
 
 
+class CortesDoSanitizadorTests(SimpleTestCase):
+    def test_html_dentro_das_regras_nao_tem_cortes(self):
+        html = ('<p>Texto <strong>ok</strong> <a href="/simuladores/">a</a> <a href="#s">b</a> '
+                '<a href="https://exemplo.com">c</a><br/></p><h2 id="secao-1">T</h2>'
+                '<aside class="fq-em-30s"><h4>t</h4></aside>')
+        self.assertEqual(cortes_do_sanitizador(html), [])
+
+    def test_tag_fora_da_lista_vira_texto_visivel(self):
+        cortes = cortes_do_sanitizador('<p><span>a</span><span>b</span></p>')
+        self.assertEqual(cortes, ['tag não permitida <span> (2 vezes): vira texto visível no artigo'])
+
+    def test_atributo_fora_da_regra(self):
+        cortes = cortes_do_sanitizador('<p class="x" style="color:red">a</p>')
+        self.assertEqual(cortes, ['atributo removido em <p>: class, style'])
+
+    def test_classe_de_aside_fora_da_lista(self):
+        cortes = cortes_do_sanitizador('<aside class="fq-outra">x</aside>')
+        self.assertEqual(cortes, ['classe de <aside> fora da lista: fq-outra'])
+
+    def test_id_de_h2_fora_do_padrao(self):
+        cortes = cortes_do_sanitizador('<h2 id="Bad Id">t</h2>')
+        self.assertEqual(cortes, ['id de <h2> fora do padrão: Bad Id'])
+
+    def test_href_com_endereco_nao_permitido(self):
+        cortes = cortes_do_sanitizador('<a href="javascript:x">l</a>')
+        self.assertEqual(cortes, ['href removido em <a> (endereço não permitido): javascript:x'])
+
+    def test_corpo_vazio(self):
+        self.assertEqual(cortes_do_sanitizador(''), [])
+        self.assertEqual(cortes_do_sanitizador(None), [])
+
+
 class ImportarArtigoTests(TestCase):
     def setUp(self):
         pasta = tempfile.TemporaryDirectory()
@@ -467,6 +499,20 @@ class ImportarArtigoTests(TestCase):
 
     def test_sem_capa_continua_funcionando(self):
         self.importar()
+
+    def test_avisa_quando_o_sanitizador_vai_cortar(self):
+        saida = StringIO()
+        call_command('importar_artigo', self.json(corpo='<p><span>a</span></p>'), stdout=StringIO(), stderr=saida)
+
+        self.assertIn('AVISO: o sanitizador vai alterar o corpo', saida.getvalue())
+        self.assertIn('tag não permitida <span>', saida.getvalue())
+        self.assertEqual(Artigo.objects.get(titulo='Título').status, Artigo.Status.RASCUNHO)
+
+    def test_sem_cortes_nao_avisa(self):
+        saida = StringIO()
+        call_command('importar_artigo', self.json(), stdout=StringIO(), stderr=saida)
+
+        self.assertNotIn('AVISO', saida.getvalue())
 
         artigo = Artigo.objects.get(titulo='Título')
         self.assertEqual(artigo.capa, '')

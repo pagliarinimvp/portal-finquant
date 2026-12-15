@@ -1,5 +1,8 @@
 import math
 import re
+from collections import Counter
+from html.parser import HTMLParser
+from urllib.parse import urlparse
 
 import bleach
 from django import template
@@ -64,6 +67,51 @@ def corpo_seguro(valor):
         parse_email=False,
     )
     return mark_safe(_quadros_que_abrem_e_fecham(limpo))
+
+
+class _LeitorDeCortes(HTMLParser):
+    """Aponta o que o `corpo_seguro` vai alterar, com as mesmas regras dele (TAGS_PERMITIDAS e _atributo_permitido)."""
+
+    def __init__(self):
+        super().__init__()
+        self.tags_fora = Counter()
+        self.atributos_fora = {}
+        self.avisos = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in TAGS_PERMITIDAS:
+            self.tags_fora[tag] += 1
+            return
+        for nome, valor in attrs:
+            valor = valor or ''
+            if tag == 'a' and nome == 'href':
+                esquema = urlparse(valor).scheme.lower()
+                if esquema and esquema not in bleach.ALLOWED_PROTOCOLS:
+                    self.avisos.append(f'href removido em <a> (endereço não permitido): {valor}')
+            elif _atributo_permitido(tag, nome, valor):
+                continue
+            elif tag == 'aside' and nome == 'class':
+                self.avisos.append(f'classe de <aside> fora da lista: {valor}')
+            elif tag == 'h2' and nome == 'id':
+                self.avisos.append(f'id de <h2> fora do padrão: {valor}')
+            else:
+                self.atributos_fora.setdefault(tag, set()).add(nome)
+
+
+def cortes_do_sanitizador(html):
+    """O que o `corpo_seguro` vai mudar no corpo, em frases (lista vazia = nada)."""
+    leitor = _LeitorDeCortes()
+    leitor.feed(html or '')
+    leitor.close()
+    cortes = [
+        f'tag não permitida <{tag}> ({n} {"vez" if n == 1 else "vezes"}): vira texto visível no artigo'
+        for tag, n in leitor.tags_fora.items()
+    ]
+    cortes += [
+        f'atributo removido em <{tag}>: {", ".join(sorted(nomes))}'
+        for tag, nomes in leitor.atributos_fora.items()
+    ]
+    return cortes + leitor.avisos
 
 
 # "Na prática" e glossário são consulta, não leitura corrida: aparecem

@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils.text import slugify
 
 from conteudo.models import Artigo
+from conteudo.templatetags.conteudo_extras import cortes_do_sanitizador
 from PIL import Image, UnidentifiedImageError
 
 TAMANHO_CAPA = (1200, 630)
@@ -89,6 +90,13 @@ class Command(BaseCommand):
         com_apoio_ia = dados.get('com_apoio_ia', False)
         if not isinstance(com_apoio_ia, bool):
             raise CommandError('"com_apoio_ia" precisa ser true ou false.')
+
+        cortes = cortes_do_sanitizador(corpo)
+        if cortes:
+            self.stderr.write(self.style.WARNING(
+                'AVISO: o sanitizador vai alterar o corpo do artigo:\n'
+                + '\n'.join(f'  - {c}' for c in cortes)
+            ))
 
         slug_base = slugify(titulo)
         slug = slug_base
