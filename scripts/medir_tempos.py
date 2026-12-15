@@ -7,7 +7,12 @@ cálculos novos, medindo a página inicial enquanto eles rodam. As referências 
 PENDENCIAS.md. Os dois cálculos novos (WEGE3 e a carteira de 4 ações) ficam no cache depois da primeira rodada
 na mesma semana de preços: para medir de novo um cálculo sem cache, troque as ações ou as opções.
 """
-import re, statistics, sys, threading, time, json
+import re
+import statistics
+import sys
+import threading
+import time
+import json
 import requests
 
 BASE = "https://portal-finquant.onrender.com"
@@ -26,7 +31,8 @@ def pagina(nome, path, n=3):
     tempos, cod = [], None
     for _ in range(n):
         r, dt = get(path)
-        tempos.append(dt); cod = r.status_code
+        tempos.append(dt)
+        cod = r.status_code
     item = {"nome": nome, "path": path, "status": cod, "mediana": statistics.median(tempos), "max": max(tempos), "kb": len(r.content) / 1024}
     out["paginas"].append(item)
     print(f"{nome:38s} {cod}  med {item['mediana']:.2f}s  max {item['max']:.2f}s  {item['kb']:.0f} KB", flush=True)
@@ -43,12 +49,14 @@ def analise(nome, query):
     else:
         status_url, n = m.group(1), 0
         while True:
-            time.sleep(1); n += 1
+            time.sleep(1)
+            n += 1
             js = S.get(BASE + status_url, timeout=60).json()
             if js.get("situacao") in ("pronto", "erro"):
                 break
             if time.perf_counter() - t0 > 600:
-                js = {"situacao": "timeout"}; break
+                js = {"situacao": "timeout"}
+                break
         r2, dt2 = get(path)
         item = {"nome": nome, "situacao": "calculada" if js["situacao"] == "pronto" else js["situacao"],
                 "status": r2.status_code, "total": time.perf_counter() - t0, "abrir_pronta": dt2}
@@ -65,7 +73,8 @@ def vigiar(parar):
 
 
 # 0. acordar
-r, dt = get("/saude/"); out["acordar"] = dt
+r, dt = get("/saude/")
+out["acordar"] = dt
 print(f"acordar /saude/ {r.status_code} {dt:.2f}s", flush=True)
 
 # 1. páginas
@@ -106,10 +115,13 @@ pagina("Análise PETR4 resumo PDF", f"/estudo-caso/pdf/?{q}", n=2)
 analise("Seleção automática (padrão)", "selecao=automatica&medias=intermediario&protecao=2_1&divisao=igual")
 
 # 4. cálculos novos, com o vigia medindo a página inicial ao mesmo tempo
-parar = threading.Event(); th = threading.Thread(target=vigiar, args=(parar,)); th.start()
+parar = threading.Event()
+th = threading.Thread(target=vigiar, args=(parar,))
+th.start()
 analise("1 ação nova (WEGE3)", "selecao=manual&tickers=WEGE3&medias=rapido&protecao=1_1&divisao=igual")
 analise("4 ações novas", "selecao=manual&tickers=ITUB4&tickers=BBDC4&tickers=ABEV3&tickers=WEGE3&medias=lento&protecao=3_1&divisao=min_variancia")
-parar.set(); th.join()
+parar.set()
+th.join()
 d = out["durante"]
 print(f"Início durante cálculo: n={len(d)} med {statistics.median(d):.2f}s max {max(d):.2f}s", flush=True)
 

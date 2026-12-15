@@ -508,7 +508,7 @@ class ImportarArtigoTests(TestCase):
             self.importar(capa='img/artigos/t/capa.jpg', capa_alt='a')
 
 
-CORPO_DIFICIL = '<p>Aspas "duplas", \'simples\', acentuação — barra \ e\nquebra de linha.</p>'
+CORPO_DIFICIL = '<p>Aspas "duplas", \'simples\', acentuação — barra \\ e\nquebra de linha.</p>'
 
 
 class ExportarArtigoMigracaoTests(TestCase):

@@ -1,11 +1,16 @@
+from datetime import date
+
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.cache import cache
+from django.db.models import ProtectedError
 from django.test import RequestFactory
 from django.test import TestCase as _TestCase
 from django.urls import reverse
 
+from conteudo.models import Artigo
+
 from .context_processors import modal_avaliacao
-from .models import Avaliacao
+from .models import Avaliacao, AvaliacaoArtigo
 
 
 class TestCase(_TestCase):
@@ -158,14 +163,6 @@ class AvaliacaoCamposTests(TestCase):
 
 
 # --- Avaliação por artigo ("Este artigo te ajudou?"), desde 10/11/2026 -------
-from datetime import date
-
-from django.db.models import ProtectedError
-
-from conteudo.models import Artigo
-
-from .models import AvaliacaoArtigo
-
 
 def _artigo(slug='selic', status=Artigo.Status.PUBLICADO):
     return Artigo.objects.create(

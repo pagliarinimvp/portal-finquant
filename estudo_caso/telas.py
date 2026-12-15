@@ -836,7 +836,6 @@ def tela_variacoes(res: dict):
 
     def custo():
         abrir_teste(res, "custo")
-        sel = e["teste"].get("selic")
         tabela(["Simulação", "Regra no teste", "Selic no teste", "Superou a Selic?", "Imposto pago no histórico"],
                [[ln["rotulo"], pct(ln["retorno_teste"]), pct(ln["retorno_selic_teste"]) if ln["retorno_selic_teste"] is not None else "—",
                  {True: "Sim", False: "Não", None: "—"}[ln["bateu_selic"]], brl(ln["imposto_pago"])] for ln in v["custos"]])

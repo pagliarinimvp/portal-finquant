@@ -62,7 +62,7 @@ class Conta:
         self.comprado, self.qtd = False, 0
 
     def passo(self, i: int):
-        o, h, l, c = self.o, self.h, self.l, self.c
+        o, h, lo, c = self.o, self.h, self.l, self.c
         # 1) ordens do fechamento anterior executam na abertura
         if self.pend_saida and self.comprado:
             self._fechar(i, o[i], "sinal")
@@ -84,7 +84,7 @@ class Conta:
                 self._fechar(i, o[i], "stop")
             elif o[i] >= self.alvo:
                 self._fechar(i, o[i], "alvo")
-            elif l[i] <= self.stop:
+            elif lo[i] <= self.stop:
                 self._fechar(i, self.stop, "stop")
             elif h[i] >= self.alvo:
                 self._fechar(i, self.alvo, "alvo")

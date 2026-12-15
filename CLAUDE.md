@@ -21,7 +21,9 @@ Todos os comandos assumem o ambiente virtual ativado: `source venv/Scripts/activ
 - **Verificação do sistema (detecta erros de configuração sem subir o servidor):** `python manage.py check`
 - **Coletar arquivos estáticos para deploy:** `python manage.py collectstatic --noinput`
 - **Shell do Django:** `python manage.py shell`
-- Ainda não existe suíte de testes automatizada para o projeto todo (a maioria dos apps tem um `tests.py` vazio, gerado pelo `startapp`); não há test runner configurado além do padrão do Django (`python manage.py test`). O app `simuladores` é a exceção — veja "Padrão dos simuladores" abaixo.
+- **Testes do Django (230, conferidos em 15/12/2026):** `DATABASE_URL=sqlite:///:memory: python manage.py test`. O `DATABASE_URL` em memória é obrigatório: sem ele, o Django tentaria criar um banco de teste no Neon, usando o `.env`. No PowerShell: `$env:DATABASE_URL="sqlite:///:memory:"; python manage.py test`.
+- **Testes do núcleo da análise (190, conferidos em 15/12/2026):** `pytest estudo_caso/quant_tests` (precisa do `requirements-dev.txt`; não são achados pelo `manage.py test` de propósito). Veja "Análise de ações" abaixo.
+- **Lint (ruff, desde 15/12/2026):** `ruff check .` (precisa do `requirements-dev.txt`; a configuração está no `pyproject.toml`). Está limpo: rode antes de cada commit e não deixe aviso novo.
 
 ## Arquitetura
 
