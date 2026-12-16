@@ -219,9 +219,18 @@ class CamposNovosTests(TestCase):
     def test_migracoes_0008_a_0010_poem_a_versao_nova_nos_mesmos_enderecos(self):
         for slug in SLUGS_DA_0002:
             artigo = Artigo.objects.get(slug=slug)
-            self.assertEqual(artigo.revisado_em.isoformat(), '2026-11-10')
+            # A 0016 (15/12/2026) revisou a renda fixa depois do Copom de 09/12/2026.
+            esperado = '2026-12-15' if slug == 'renda-fixa-como-funciona-na-pratica' else '2026-11-10'
+            self.assertEqual(artigo.revisado_em.isoformat(), esperado)
             self.assertTrue(artigo.capa.startswith('img/artigos/'))
             self.assertTrue(artigo.com_apoio_ia)
+
+    def test_migracao_0016_atualiza_a_data_do_copom_na_renda_fixa(self):
+        corpo = Artigo.objects.get(slug='renda-fixa-como-funciona-na-pratica').corpo
+
+        self.assertIn('o valor da Selic em 09/12/2026', corpo)
+        self.assertIn('283ª reunião do Copom', corpo)
+        self.assertNotIn('04/11/2026', corpo)
 
     def test_migracao_0012_apaga_o_artigo_do_galipolo(self):
         self.assertFalse(Artigo.objects.filter(slug=SLUG_GALIPOLO).exists())
