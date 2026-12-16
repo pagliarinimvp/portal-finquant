@@ -49,6 +49,8 @@
     <div class="fq-artigo-corpo">{{ artigo.corpo|corpo_seguro }}</div>
 </article>
 
+{% if artigo.status == artigo.Status.PUBLICADO %}<p class="small mt-2 mb-0"><a href="{% url 'core:glossario' %}">Ver todos os termos no glossário &rarr;</a></p>{% endif %}
+
 {% if artigo.status == artigo.Status.PUBLICADO and indicadores %}{% include "conteudo/_indicadores.html" %}{% endif %}
 
 {% include "conteudo/_sobre_autor.html" %}

@@ -937,3 +937,21 @@ class GlossarioTests(TestCase):
     def test_artigo_sem_quadro_nao_gera_termos(self):
         criar_artigo('a', corpo='<p>Só texto.</p>')
         self.assertEqual(glossario.termos_publicados(), [])
+
+
+class LinkDoGlossarioTests(TestCase):
+    """Links para /glossario/ no artigo e no rodapé (3.9, 15/12/2026)."""
+
+    def test_artigo_publicado_tem_o_link_e_o_rascunho_do_staff_nao(self):
+        criar_artigo('publicado')
+        criar_artigo('rascunho', status=Artigo.Status.RASCUNHO)
+        publicado = self.client.get(reverse('conteudo:detalhe', args=['publicado'])).content.decode()
+        self.assertIn('Ver todos os termos no glossário', publicado)
+        User.objects.create_user('admin', password='x', is_staff=True)
+        self.client.login(username='admin', password='x')
+        rascunho = self.client.get(reverse('conteudo:detalhe', args=['rascunho'])).content.decode()
+        self.assertNotIn('Ver todos os termos no glossário', rascunho)
+
+    def test_rodape_tem_o_link_em_qualquer_pagina(self):
+        html = self.client.get(reverse('core:sobre')).content.decode()
+        self.assertIn('href="/glossario/">Glossário</a>', html)
