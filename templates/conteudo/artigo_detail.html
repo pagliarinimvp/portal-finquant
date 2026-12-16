@@ -49,6 +49,8 @@
     <div class="fq-artigo-corpo">{{ artigo.corpo|corpo_seguro }}</div>
 </article>
 
+{% if artigo.status == artigo.Status.PUBLICADO and indicadores %}{% include "conteudo/_indicadores.html" %}{% endif %}
+
 {% include "conteudo/_sobre_autor.html" %}
 
 {% if artigo.status == artigo.Status.PUBLICADO %}

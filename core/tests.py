@@ -1,10 +1,18 @@
-from datetime import timedelta
+import tempfile
+from datetime import date, datetime, timedelta
+from io import StringIO
+from pathlib import Path
+from unittest import mock
+from zoneinfo import ZoneInfo
 
-from django.test import TestCase, override_settings
+import requests
+from django.core.management import call_command
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from conteudo.models import Artigo
+from core import indicadores
 
 
 class HomeTests(TestCase):
@@ -130,3 +138,91 @@ class SobreTests(TestCase):
 
         response = self.client.get(reverse('core:sobre'))
         self.assertContains(response, '<title>Sobre — Portal FinQuant</title>', html=False)
+
+
+class IndicadoresTests(SimpleTestCase):
+    """Indicadores do Banco Central (3.10): lógica pura e comando, sem rede."""
+
+    HOJE = date(2026, 12, 15)
+    AGORA = datetime(2026, 12, 15, 21, 0)
+
+    SELIC = [
+        {'data': '16/09/2026', 'valor': '14.00'},
+        {'data': '17/09/2026', 'valor': '13.75'},
+        {'data': '15/12/2026', 'valor': '13.75'},
+        {'data': '27/01/2027', 'valor': '13.75'},   # a série 432 traz datas futuras
+        {'data': '28/01/2027', 'valor': '99.00'},   # futuro: tem de ser ignorado, mesmo fora da faixa
+    ]
+    IPCA_MES = [{'data': '01/10/2026', 'valor': '0.14'}, {'data': '01/11/2026', 'valor': '0.36'}]
+    IPCA_12M = [{'data': '01/10/2026', 'valor': '4.63'}, {'data': '01/11/2026', 'valor': '4.82'}]
+
+    def test_ultimo_valor_ignora_datas_futuras(self):
+        data, valor = indicadores.ultimo_valor(self.SELIC, self.HOJE, indicadores.FAIXA_SELIC)
+        self.assertEqual((data, valor), (date(2026, 12, 15), 13.75))
+
+    def test_vigente_desde_e_o_inicio_da_sequencia_final(self):
+        self.assertEqual(indicadores.vigente_desde(self.SELIC, self.HOJE), date(2026, 9, 17))
+
+    def test_montar_junta_as_tres_series(self):
+        d = indicadores.montar(self.SELIC, self.IPCA_MES, self.IPCA_12M, self.HOJE, self.AGORA)
+        self.assertEqual(d['selic_meta'], 13.75)
+        self.assertEqual(d['selic_desde'], '2026-09-17')
+        self.assertEqual((d['ipca_mes'], d['ipca_12m'], d['ipca_referencia']), (0.36, 4.82, '2026-11'))
+        self.assertEqual(d['consultado_em'], '2026-12-15T21:00:00')
+
+    def test_recusa_valor_fora_da_faixa(self):
+        with self.assertRaises(indicadores.IndicadoresInvalidos):
+            indicadores.ultimo_valor([{'data': '15/12/2026', 'valor': '99'}], self.HOJE, indicadores.FAIXA_SELIC)
+
+    def test_recusa_resposta_fora_do_formato(self):
+        for ruim in ([{'data': '2026-12-15', 'valor': '1'}], [{'valor': '1'}], [{'data': '15/12/2026', 'valor': 'x'}], []):
+            with self.assertRaises(indicadores.IndicadoresInvalidos):
+                indicadores.ultimo_valor(ruim, self.HOJE, indicadores.FAIXA_SELIC)
+
+    def test_recusa_ipca_de_meses_diferentes(self):
+        mes = [{'data': '01/11/2026', 'valor': '0.36'}]
+        doze = [{'data': '01/10/2026', 'valor': '4.63'}]
+        with self.assertRaises(indicadores.IndicadoresInvalidos):
+            indicadores.montar(self.SELIC, mes, doze, self.HOJE, self.AGORA)
+
+    def test_ler_devolve_none_sem_arquivo_ou_com_arquivo_ruim(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            self.assertIsNone(indicadores.ler(Path(pasta) / 'nao_existe.json'))
+            ruim = Path(pasta) / 'ruim.json'
+            ruim.write_text('{nao e json', encoding='utf-8')
+            self.assertIsNone(indicadores.ler(ruim))
+            incompleto = Path(pasta) / 'incompleto.json'
+            incompleto.write_text('{"selic_meta": 13.75}', encoding='utf-8')
+            self.assertIsNone(indicadores.ler(incompleto))
+
+    def test_comando_grava_o_arquivo(self):
+        respostas = {'432': self.SELIC, '433': self.IPCA_MES, '13522': self.IPCA_12M}
+
+        def falso_get(url, timeout):
+            codigo = url.split('sgs.')[1].split('/')[0]
+            resposta = mock.Mock()
+            resposta.raise_for_status.return_value = None
+            resposta.json.return_value = respostas[codigo]
+            return resposta
+
+        with tempfile.TemporaryDirectory() as pasta:
+            destino = Path(pasta) / 'indicadores.json'
+            with mock.patch.object(indicadores, 'ARQUIVO', destino), \
+                    mock.patch('core.management.commands.atualizar_indicadores.requests.get', falso_get), \
+                    mock.patch('core.management.commands.atualizar_indicadores.datetime') as relogio:
+                relogio.now.return_value = datetime(2026, 12, 15, 21, 0, tzinfo=ZoneInfo('America/Sao_Paulo'))
+                call_command('atualizar_indicadores', stdout=StringIO())
+            self.assertEqual(indicadores.ler(destino)['selic_meta'], 13.75)
+
+    def test_comando_com_api_fora_do_ar_mantem_o_arquivo_anterior(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            destino = Path(pasta) / 'indicadores.json'
+            destino.write_text('antigo', encoding='utf-8')
+            erro = StringIO()
+            with mock.patch.object(indicadores, 'ARQUIVO', destino), \
+                    mock.patch('core.management.commands.atualizar_indicadores.requests.get',
+                               side_effect=requests.ConnectionError('sem rede')), \
+                    mock.patch('sys.stderr', erro):
+                call_command('atualizar_indicadores', stdout=StringIO())   # não levanta erro
+            self.assertEqual(destino.read_text(encoding='utf-8'), 'antigo')
+            self.assertIn('AVISO', erro.getvalue())

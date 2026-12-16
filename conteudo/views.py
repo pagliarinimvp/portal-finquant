@@ -1,9 +1,11 @@
 import json
+from datetime import date, datetime
 
 from django.utils.safestring import mark_safe
 from django.views.generic import DetailView, ListView
 
 from avaliacoes.utils import avaliou_artigo
+from core import indicadores
 
 from .models import Artigo
 from .templatetags.conteudo_extras import capa_url
@@ -62,7 +64,24 @@ class ArtigoDetailView(DetailView):
             contexto['seo_imagem_alt'] = self.object.capa_alt
         if self.object.status == Artigo.Status.PUBLICADO:
             contexto['jsonld_artigo'] = self._jsonld(self.object, contexto)
+            contexto['indicadores'] = self._indicadores()
         return contexto
+
+    @staticmethod
+    def _indicadores():
+        """Caixa 'Indicadores de hoje' (3.10): None se o arquivo não existe ou está ruim."""
+        d = indicadores.ler()
+        if not d:
+            return None
+        ano, mes = d['ipca_referencia'].split('-')
+        return {
+            'selic_meta': d['selic_meta'],
+            'selic_desde': date.fromisoformat(d['selic_desde']),
+            'ipca_mes': d['ipca_mes'],
+            'ipca_12m': d['ipca_12m'],
+            'ipca_ref': date(int(ano), int(mes), 1),
+            'consultado_em': datetime.fromisoformat(d['consultado_em']),
+        }
 
     @staticmethod
     def _jsonld(artigo, contexto):

@@ -5,6 +5,7 @@ import tempfile
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
+from unittest import mock
 
 from PIL import Image
 
@@ -828,3 +829,49 @@ class DadosEstruturadosESobreAutorTests(TestCase):
         resposta = self.client.get(reverse('conteudo:detalhe', args=['a']))
         self.assertContains(resposta, 'Sobre o autor')
         self.assertContains(resposta, 'https://www.linkedin.com/in/pagliarinimvp/')
+
+
+class CaixaDeIndicadoresTests(TestCase):
+    """Caixa "Indicadores de hoje" no fim do artigo (3.10, 15/12/2026)."""
+
+    DADOS = {
+        'selic_meta': 13.75, 'selic_data': '2026-12-15', 'selic_desde': '2026-09-17',
+        'ipca_mes': 0.36, 'ipca_12m': 4.82, 'ipca_referencia': '2026-11',
+        'consultado_em': '2026-12-15T21:23:50-03:00',
+    }
+
+    def _com_arquivo(self, conteudo):
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        destino = Path(pasta.name) / 'indicadores.json'
+        if conteudo is not None:
+            destino.write_text(json.dumps(conteudo), encoding='utf-8')
+        from core import indicadores
+        padrao = mock.patch.object(indicadores, 'ARQUIVO', destino)
+        padrao.start()
+        self.addCleanup(padrao.stop)
+
+    def test_artigo_publicado_mostra_a_caixa(self):
+        self._com_arquivo(self.DADOS)
+        criar_artigo('selic')
+        html = self.client.get(reverse('conteudo:detalhe', args=['selic'])).content.decode()
+        self.assertIn('Indicadores de hoje', html)
+        self.assertIn('13,75% ao ano', html)
+        self.assertIn('17/09/2026', html)
+        self.assertIn('novembro/2026', html)
+        self.assertIn('Consultado em 15/12/2026', html)
+
+    def test_sem_arquivo_a_pagina_abre_sem_a_caixa(self):
+        self._com_arquivo(None)
+        criar_artigo('selic')
+        resposta = self.client.get(reverse('conteudo:detalhe', args=['selic']))
+        self.assertEqual(resposta.status_code, 200)
+        self.assertNotIn('Indicadores de hoje', resposta.content.decode())
+
+    def test_rascunho_visto_pelo_staff_nao_mostra_a_caixa(self):
+        self._com_arquivo(self.DADOS)
+        criar_artigo('rascunho', status=Artigo.Status.RASCUNHO)
+        User.objects.create_user('admin', password='x', is_staff=True)
+        self.client.login(username='admin', password='x')
+        html = self.client.get(reverse('conteudo:detalhe', args=['rascunho'])).content.decode()
+        self.assertNotIn('Indicadores de hoje', html)
