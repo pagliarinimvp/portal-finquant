@@ -1,6 +1,6 @@
 {# Indicadores do Banco Central (3.10): lidos de core/dados/indicadores.json, atualizado no build. #}
 <aside class="card p-3 mt-3" aria-labelledby="indicadores-titulo">
-    <p class="fq-eyebrow mb-1" id="indicadores-titulo">Indicadores de hoje</p>
+    <p class="fq-eyebrow mb-1" id="indicadores-titulo">Indicadores do Banco Central</p>
     <p class="mb-1 fq-numeros">
         Meta Selic: <strong>{{ indicadores.selic_meta|floatformat:2 }}% ao ano</strong>, vigente desde {{ indicadores.selic_desde|date:"d/m/Y" }}.<br>
         IPCA de {{ indicadores.ipca_ref|date:"F/Y"|lower }}: <strong>{{ indicadores.ipca_mes|floatformat:2 }}% no mês</strong> e <strong>{{ indicadores.ipca_12m|floatformat:2 }}% em 12 meses</strong>.

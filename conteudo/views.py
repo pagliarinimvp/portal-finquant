@@ -69,7 +69,7 @@ class ArtigoDetailView(DetailView):
 
     @staticmethod
     def _indicadores():
-        """Caixa 'Indicadores de hoje' (3.10): None se o arquivo não existe ou está ruim."""
+        """Caixa 'Indicadores do Banco Central' (3.10): None se o arquivo não existe ou está ruim."""
         d = indicadores.ler()
         if not d:
             return None

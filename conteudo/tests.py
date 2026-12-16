@@ -511,6 +511,10 @@ class ImportarArtigoTests(TestCase):
     def test_sem_capa_continua_funcionando(self):
         self.importar()
 
+        artigo = Artigo.objects.get(titulo='Título')
+        self.assertEqual(artigo.capa, '')
+        self.assertFalse(artigo.com_apoio_ia)
+
     def test_avisa_quando_o_sanitizador_vai_cortar(self):
         saida = StringIO()
         call_command('importar_artigo', self.json(corpo='<p><span>a</span></p>'), stdout=StringIO(), stderr=saida)
@@ -524,10 +528,6 @@ class ImportarArtigoTests(TestCase):
         call_command('importar_artigo', self.json(), stdout=StringIO(), stderr=saida)
 
         self.assertNotIn('AVISO', saida.getvalue())
-
-        artigo = Artigo.objects.get(titulo='Título')
-        self.assertEqual(artigo.capa, '')
-        self.assertFalse(artigo.com_apoio_ia)
 
     def test_recusa_capa_inexistente(self):
         with self.assertRaisesMessage(CommandError, '"capa"'):
@@ -833,7 +833,7 @@ class DadosEstruturadosESobreAutorTests(TestCase):
 
 
 class CaixaDeIndicadoresTests(TestCase):
-    """Caixa "Indicadores de hoje" no fim do artigo (3.10, 15/12/2026)."""
+    """Caixa "Indicadores do Banco Central" no fim do artigo (3.10, 15/12/2026)."""
 
     DADOS = {
         'selic_meta': 13.75, 'selic_data': '2026-12-15', 'selic_desde': '2026-09-17',
@@ -856,7 +856,7 @@ class CaixaDeIndicadoresTests(TestCase):
         self._com_arquivo(self.DADOS)
         criar_artigo('selic')
         html = self.client.get(reverse('conteudo:detalhe', args=['selic'])).content.decode()
-        self.assertIn('Indicadores de hoje', html)
+        self.assertIn('Indicadores do Banco Central', html)
         self.assertIn('13,75% ao ano', html)
         self.assertIn('17/09/2026', html)
         self.assertIn('novembro/2026', html)
@@ -867,7 +867,7 @@ class CaixaDeIndicadoresTests(TestCase):
         criar_artigo('selic')
         resposta = self.client.get(reverse('conteudo:detalhe', args=['selic']))
         self.assertEqual(resposta.status_code, 200)
-        self.assertNotIn('Indicadores de hoje', resposta.content.decode())
+        self.assertNotIn('Indicadores do Banco Central', resposta.content.decode())
 
     def test_rascunho_visto_pelo_staff_nao_mostra_a_caixa(self):
         self._com_arquivo(self.DADOS)
@@ -875,7 +875,7 @@ class CaixaDeIndicadoresTests(TestCase):
         User.objects.create_user('admin', password='x', is_staff=True)
         self.client.login(username='admin', password='x')
         html = self.client.get(reverse('conteudo:detalhe', args=['rascunho'])).content.decode()
-        self.assertNotIn('Indicadores de hoje', html)
+        self.assertNotIn('Indicadores do Banco Central', html)
 
 
 def quadro_glossario(*itens):

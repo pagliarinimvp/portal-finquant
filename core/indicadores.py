@@ -87,6 +87,7 @@ def ler(caminho=None):
         for chave in ('selic_meta', 'selic_desde', 'ipca_mes', 'ipca_12m', 'ipca_referencia', 'consultado_em'):
             dados[chave]
         date.fromisoformat(dados['selic_desde'])
+        date.fromisoformat(f"{dados['ipca_referencia']}-01")
         datetime.fromisoformat(dados['consultado_em'])
         return dados
     except (OSError, ValueError, KeyError, TypeError):

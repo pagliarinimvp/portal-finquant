@@ -1,3 +1,4 @@
+import json
 import tempfile
 from datetime import date, datetime, timedelta
 from io import StringIO
@@ -194,6 +195,12 @@ class IndicadoresTests(SimpleTestCase):
             incompleto = Path(pasta) / 'incompleto.json'
             incompleto.write_text('{"selic_meta": 13.75}', encoding='utf-8')
             self.assertIsNone(indicadores.ler(incompleto))
+            mes_ruim = Path(pasta) / 'mes_ruim.json'
+            dados = indicadores.montar(self.SELIC, self.IPCA_MES, self.IPCA_12M, self.HOJE, self.AGORA)
+            mes_ruim.write_text(json.dumps(dados), encoding='utf-8')
+            self.assertIsNotNone(indicadores.ler(mes_ruim))
+            mes_ruim.write_text(json.dumps({**dados, 'ipca_referencia': '2026-13'}), encoding='utf-8')
+            self.assertIsNone(indicadores.ler(mes_ruim))
 
     def test_comando_grava_o_arquivo(self):
         respostas = {'432': self.SELIC, '433': self.IPCA_MES, '13522': self.IPCA_12M}
