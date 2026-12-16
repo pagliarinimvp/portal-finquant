@@ -19,6 +19,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.client import RequestFactory
 from django.urls import reverse
 
+from . import glossario
 from .models import Artigo
 from .templatetags.conteudo_extras import capa_url, corpo_seguro, cortes_do_sanitizador, tempo_leitura
 
@@ -875,3 +876,64 @@ class CaixaDeIndicadoresTests(TestCase):
         self.client.login(username='admin', password='x')
         html = self.client.get(reverse('conteudo:detalhe', args=['rascunho'])).content.decode()
         self.assertNotIn('Indicadores de hoje', html)
+
+
+def quadro_glossario(*itens):
+    """HTML de um corpo com um quadro de glossário: itens = (termo, definição)."""
+    dl = ''.join(f'<dt>{termo}</dt><dd>{definicao}</dd>' for termo, definicao in itens)
+    return f'<p>Texto.</p><aside class="fq-glossario"><h2>Glossário</h2><dl>{dl}</dl></aside>'
+
+
+class GlossarioTests(TestCase):
+    """Glossário único montado dos artigos publicados (3.9, 15/12/2026)."""
+
+    def setUp(self):
+        # As migrações de dados já criam os artigos reais no banco de teste; aqui só valem os do teste.
+        Artigo.objects.all().delete()
+
+    def test_junta_os_termos_dos_artigos_publicados(self):
+        criar_artigo('a', titulo='Artigo A', corpo=quadro_glossario(('Selic', 'Taxa básica.')))
+        criar_artigo('b', titulo='Artigo B', corpo=quadro_glossario(('CDB', 'Título de banco.')))
+        termos = glossario.termos_publicados()
+        self.assertEqual([t['termo'] for t in termos], ['CDB', 'Selic'])
+        self.assertEqual(termos[1]['definicoes'][0]['artigos'], [('Artigo A', '/artigos/a/')])
+
+    def test_rascunho_nao_entra(self):
+        criar_artigo('r', status=Artigo.Status.RASCUNHO, corpo=quadro_glossario(('Segredo', 'x')))
+        self.assertEqual(glossario.termos_publicados(), [])
+
+    def test_termo_repetido_com_a_mesma_definicao_aparece_uma_vez_com_os_dois_artigos(self):
+        criar_artigo('a', titulo='A', corpo=quadro_glossario(('Selic', 'Taxa básica.')))
+        criar_artigo('b', titulo='B', corpo=quadro_glossario(('selic', '<strong>Taxa</strong>  básica.')))
+        termos = glossario.termos_publicados()
+        self.assertEqual(len(termos), 1)
+        self.assertEqual(len(termos[0]['definicoes']), 1)
+        self.assertEqual([a[0] for a in termos[0]['definicoes'][0]['artigos']], ['A', 'B'])
+        self.assertEqual(glossario.divergencias(termos), [])
+
+    def test_termo_repetido_com_definicoes_diferentes_e_apontado(self):
+        criar_artigo('a', titulo='A', corpo=quadro_glossario(('Selic', 'Taxa básica.')))
+        criar_artigo('b', titulo='B', corpo=quadro_glossario(('Selic', 'Taxa de juros do Copom.')))
+        divergentes = glossario.divergencias()
+        self.assertEqual(len(divergentes), 1)
+        self.assertEqual(len(divergentes[0]['definicoes']), 2)
+
+    def test_ordem_ignora_acento_e_maiuscula_e_define_a_letra(self):
+        criar_artigo('a', corpo=quadro_glossario(('Ação', 'x'), ('Banco', 'y'), ('Acordo', 'z'), ('3 meses', 'w')))
+        termos = glossario.termos_publicados()
+        self.assertEqual([t['termo'] for t in termos], ['3 meses', 'Ação', 'Acordo', 'Banco'])
+        self.assertEqual([t['letra'] for t in termos], ['#', 'A', 'A', 'B'])
+
+    def test_ancora_unica_quando_dois_termos_geram_o_mesmo_slug(self):
+        criar_artigo('a', corpo=quadro_glossario(('P/L', 'x'), ('P L', 'y')))
+        ancoras = [t['ancora'] for t in glossario.termos_publicados()]
+        self.assertEqual(len(set(ancoras)), 2)
+
+    def test_item_mal_formado_e_ignorado(self):
+        corpo = '<aside class="fq-glossario"><dl><dt>Sem definição</dt><dt></dt><dd>Sem termo</dd></dl></aside>'
+        criar_artigo('a', corpo=corpo)
+        self.assertEqual(glossario.termos_publicados(), [])
+
+    def test_artigo_sem_quadro_nao_gera_termos(self):
+        criar_artigo('a', corpo='<p>Só texto.</p>')
+        self.assertEqual(glossario.termos_publicados(), [])
