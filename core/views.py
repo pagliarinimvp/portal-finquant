@@ -1,3 +1,5 @@
+from itertools import groupby
+
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.templatetags.static import static
@@ -5,6 +7,7 @@ from django.urls import reverse
 from django.views.decorators.cache import cache_control
 from django.views.generic import TemplateView
 
+from conteudo import glossario
 from conteudo.models import Artigo
 
 
@@ -21,6 +24,20 @@ class HomeView(TemplateView):
 
 class SobreView(TemplateView):
     template_name = 'core/sobre.html'
+
+
+class GlossarioView(TemplateView):
+    """Glossário único (3.9): os termos dos quadros de glossário dos artigos publicados."""
+    template_name = 'core/glossario.html'
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        termos = glossario.termos_publicados()
+        contexto['grupos'] = [
+            {'letra': letra, 'id': 'num' if letra == '#' else letra, 'termos': list(grupo)}
+            for letra, grupo in groupby(termos, key=lambda t: t['letra'])
+        ]
+        return contexto
 
 
 def saude(request):

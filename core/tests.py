@@ -226,3 +226,36 @@ class IndicadoresTests(SimpleTestCase):
                 call_command('atualizar_indicadores', stdout=StringIO())   # não levanta erro
             self.assertEqual(destino.read_text(encoding='utf-8'), 'antigo')
             self.assertIn('AVISO', erro.getvalue())
+
+
+class GlossarioPaginaTests(TestCase):
+    """Página /glossario/ (3.9, 15/12/2026)."""
+
+    def setUp(self):
+        # As migrações de dados já criam os artigos reais no banco de teste; aqui só valem os do teste.
+        Artigo.objects.all().delete()
+
+    def _artigo(self, slug, status=Artigo.Status.PUBLICADO, termo='Selic'):
+        corpo = f'<p>Texto.</p><aside class="fq-glossario"><dl><dt>{termo}</dt><dd>Taxa básica.</dd></dl></aside>'
+        return Artigo.objects.create(titulo=f'Artigo {slug}', slug=slug, resumo='r', corpo=corpo, status=status)
+
+    def test_mostra_termo_ancora_e_link_do_artigo(self):
+        self._artigo('a')
+        resposta = self.client.get(reverse('core:glossario'))
+        html = resposta.content.decode()
+        self.assertEqual(resposta.status_code, 200)
+        self.assertIn('id="selic"', html)
+        self.assertIn('Taxa básica.', html)
+        self.assertIn('href="/artigos/a/"', html)
+
+    def test_sem_termos_mostra_a_mensagem_de_pagina_vazia(self):
+        resposta = self.client.get(reverse('core:glossario'))
+        self.assertEqual(resposta.status_code, 200)
+        self.assertIn('conforme os artigos forem publicados', resposta.content.decode())
+
+    def test_termo_de_rascunho_nao_aparece(self):
+        self._artigo('r', status=Artigo.Status.RASCUNHO, termo='Segredo')
+        self.assertNotIn('Segredo', self.client.get(reverse('core:glossario')).content.decode())
+
+    def test_sitemap_lista_o_glossario(self):
+        self.assertIn('/glossario/', self.client.get('/sitemap.xml').content.decode())

@@ -62,6 +62,11 @@ PAGINAS = {
         'O que é o Portal FinQuant, por que ele existe e o que você encontra nele: artigos, '
         'simuladores e uma análise de ações, em linguagem simples.',
     ),
+    'core:glossario': (
+        'Glossário — Portal FinQuant',
+        'Os termos de finanças e investimentos dos artigos do portal, explicados em linguagem '
+        'simples, em ordem alfabética.',
+    ),
     'avaliacoes:avaliar': (
         'Avalie o Portal FinQuant',
         'Conte o que você achou do Portal FinQuant: a sua avaliação ajuda a melhorar o projeto.',

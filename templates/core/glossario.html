@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load conteudo_extras %}
+
+{% block title %}Glossário — Portal FinQuant{% endblock %}
+
+{% block content %}
+<span class="fq-eyebrow">Glossário</span>
+<h1 class="h2 mt-2">Os termos dos artigos, em um lugar só</h1>
+<p class="lead">Cada termo aparece com a explicação dada nos artigos e o link para ler o contexto completo.</p>
+<div class="fq-regua"></div>
+
+{% if grupos %}
+<nav class="my-3" aria-label="Letras do glossário">
+    {% for g in grupos %}<a class="btn btn-sm btn-outline-primary me-1 mb-1" href="#letra-{{ g.id }}">{{ g.letra }}</a>{% endfor %}
+</nav>
+{% for g in grupos %}
+<section aria-labelledby="letra-{{ g.id }}" class="mb-4">
+    <h2 class="h4" id="letra-{{ g.id }}">{{ g.letra }}</h2>
+    {% for t in g.termos %}
+    <article class="card p-3 mb-3" id="{{ t.ancora }}">
+        <h3 class="h6 mb-2">{{ t.termo }}</h3>
+        {% if t.definicoes|length > 1 %}<p class="small text-muted mb-2">Este termo tem explicações diferentes nos artigos.</p>{% endif %}
+        {% for d in t.definicoes %}
+        <div>{{ d.html|corpo_seguro }}</div>
+        <p class="small text-muted mb-2">Aparece em: {% for titulo, url in d.artigos %}<a href="{{ url }}">{{ titulo }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}</p>
+        {% endfor %}
+    </article>
+    {% endfor %}
+</section>
+{% endfor %}
+{% else %}
+<p class="text-muted mt-4">Os termos aparecem aqui conforme os artigos forem publicados.</p>
+{% endif %}
+{% endblock %}
